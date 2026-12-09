@@ -24,7 +24,14 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "StudySpot menggunakan lokasi untuk menampilkan posisi kamu dan membantu menemukan tempat belajar di sekitar."
+        }
+      ],
+      "expo-font"
     ]
   }
 }
