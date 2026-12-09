@@ -7,6 +7,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.2",
     "expo": "~57.0.34",
+    "expo-battery": "~57.0.3",
     "expo-constants": "~57.0.22",
     "expo-font": "~57.0.4",
     "expo-linking": "~57.0.14",

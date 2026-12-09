@@ -20,6 +20,7 @@ import {
 } from '../services/spotService';
 import { StudySpotCard } from '../components/StudySpotCard';
 import * as Location from 'expo-location';
+import * as Battery from 'expo-battery';
 
 export default function IndexPage() {
   const [spots, setSpots] = useState<StudySpot[]>([]);
@@ -27,12 +28,19 @@ export default function IndexPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Device Access: lokasi perangkat menggunakan expo-location
+  // Device Access: lokasi perangkat
   const [currentLocation, setCurrentLocation] =
     useState<Location.LocationObject | null>(null);
   const [currentAddress, setCurrentAddress] = useState('');
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState('');
+
+  // Device Access: informasi baterai
+  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
+  const [batteryState, setBatteryState] =
+    useState<Battery.BatteryState | null>(null);
+  const [batteryLoading, setBatteryLoading] = useState(false);
+  const [batteryError, setBatteryError] = useState('');
 
   // State External API
   const [extQuery, setExtQuery] = useState('cafe malang');
@@ -65,14 +73,20 @@ export default function IndexPage() {
     const fetchSpots = async () => {
       setLoading(true);
       setErrorMsg('');
-      const response = await getStudySpots();
 
-      if (response.success) {
-        setSpots(response.data);
-      } else {
-        setErrorMsg(response.message);
+      try {
+        const response = await getStudySpots();
+
+        if (response.success) {
+          setSpots(response.data);
+        } else {
+          setErrorMsg(response.message);
+        }
+      } catch (error) {
+        setErrorMsg('Gagal memuat daftar tempat belajar.');
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     fetchSpots();
@@ -86,9 +100,14 @@ export default function IndexPage() {
     setExtLoading(true);
     setHasSearchedExt(true);
 
-    const results = await searchExternalSpots(text);
-    setExtSpots(results);
-    setExtLoading(false);
+    try {
+      const results = await searchExternalSpots(text);
+      setExtSpots(results);
+    } catch (error) {
+      setExtSpots([]);
+    } finally {
+      setExtLoading(false);
+    }
   };
 
   // Device Access: mengambil lokasi perangkat
@@ -98,7 +117,6 @@ export default function IndexPage() {
     setCurrentAddress('');
 
     try {
-      // Meminta izin akses lokasi
       const permission =
         await Location.requestForegroundPermissionsAsync();
 
@@ -109,14 +127,12 @@ export default function IndexPage() {
         return;
       }
 
-      // Mengambil koordinat GPS
       const position = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
 
       setCurrentLocation(position);
 
-      // Mengubah koordinat menjadi alamat
       try {
         const addresses = await Location.reverseGeocodeAsync({
           latitude: position.coords.latitude,
@@ -158,6 +174,56 @@ export default function IndexPage() {
       );
     } finally {
       setLocationLoading(false);
+    }
+  };
+
+  // Device Access: mengambil informasi baterai
+  const handleGetBatteryInfo = async () => {
+    setBatteryLoading(true);
+    setBatteryError('');
+
+    try {
+      const level = await Battery.getBatteryLevelAsync();
+      const state = await Battery.getBatteryStateAsync();
+
+      if (level < 0) {
+        setBatteryError(
+          'Informasi baterai tidak tersedia pada perangkat ini.'
+        );
+        setBatteryLevel(null);
+        setBatteryState(null);
+        return;
+      }
+
+      setBatteryLevel(level);
+      setBatteryState(state);
+    } catch (error) {
+      setBatteryError(
+        error instanceof Error
+          ? error.message
+          : 'Gagal mengambil informasi baterai.'
+      );
+    } finally {
+      setBatteryLoading(false);
+    }
+  };
+
+  // Mengubah status baterai menjadi teks
+  const getBatteryStateText = (
+    state: Battery.BatteryState
+  ) => {
+    switch (state) {
+      case Battery.BatteryState.CHARGING:
+        return 'Sedang mengisi daya';
+
+      case Battery.BatteryState.FULL:
+        return 'Baterai penuh';
+
+      case Battery.BatteryState.UNPLUGGED:
+        return 'Tidak sedang mengisi daya';
+
+      default:
+        return 'Status tidak diketahui';
     }
   };
 
@@ -281,6 +347,61 @@ export default function IndexPage() {
                 {currentLocation.coords.accuracy != null
                   ? `±${Math.round(currentLocation.coords.accuracy)} meter`
                   : 'Tidak tersedia'}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Device Access: Informasi Baterai */}
+        <View style={styles.locationCard}>
+          <Text style={styles.locationTitle}>
+            🔋 Informasi Baterai
+          </Text>
+
+          <Text style={styles.locationDescription}>
+            Periksa persentase baterai dan status pengisian daya perangkat.
+          </Text>
+
+          <TouchableOpacity
+            style={[
+              styles.locationButton,
+              batteryLoading && styles.locationButtonDisabled,
+            ]}
+            onPress={handleGetBatteryInfo}
+            disabled={batteryLoading}
+            accessibilityRole="button"
+          >
+            {batteryLoading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.locationButtonText}>
+                Periksa Baterai
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          {batteryError ? (
+            <Text style={styles.locationError}>
+              {batteryError}
+            </Text>
+          ) : null}
+
+          {batteryLevel !== null && batteryState !== null ? (
+            <View style={styles.locationResult}>
+              <Text style={styles.locationResultLabel}>
+                Persentase Baterai
+              </Text>
+
+              <Text style={styles.locationResultValue}>
+                {Math.round(batteryLevel * 100)}%
+              </Text>
+
+              <Text style={styles.locationResultLabel}>
+                Status Pengisian
+              </Text>
+
+              <Text style={styles.locationResultValue}>
+                {getBatteryStateText(batteryState)}
               </Text>
             </View>
           ) : null}
