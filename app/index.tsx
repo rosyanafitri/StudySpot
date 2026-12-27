@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -21,8 +20,10 @@ import {
 import { StudySpotCard } from '../components/StudySpotCard';
 import * as Location from 'expo-location';
 import * as Battery from 'expo-battery';
+import { useRouter } from 'expo-router';
 
 export default function IndexPage() {
+  const router = useRouter();
   const [spots, setSpots] = useState<StudySpot[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -252,6 +253,21 @@ export default function IndexPage() {
           <Text style={styles.heroSubtitle}>
             Jelajahi berbagai kafe, perpustakaan, dan area nugas paling nyaman dengan fasilitas terbaik.
           </Text>
+        </View>
+
+        {/* Notifikasi */}
+        <View style={styles.locationCard}>
+          <Text style={styles.locationTitle}>🔔 Pengingat Belajar</Text>
+          <Text style={styles.locationDescription}>
+            Atur notifikasi supaya kamu tidak lupa nugas.
+          </Text>
+          <TouchableOpacity
+            style={styles.locationButton}
+            onPress={() => router.push('/local')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.locationButtonText}>Buka Notifikasi</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Featured Banner Cafe */}

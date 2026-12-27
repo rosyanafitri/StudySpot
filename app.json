@@ -11,12 +11,18 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.rosyana.studyspot",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -31,7 +37,20 @@
           "locationWhenInUsePermission": "StudySpot menggunakan lokasi untuk menampilkan posisi kamu dan membantu menemukan tempat belajar di sekitar."
         }
       ],
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#FF6B81"
+        }
+      ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "fbaea4fa-5618-436c-bf23-261184f72616"
+      }
+    },
+    "owner": "rosyana"
   }
 }
