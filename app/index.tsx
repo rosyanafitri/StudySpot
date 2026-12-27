@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,25 +10,34 @@ import {
   SafeAreaView,
   TouchableOpacity,
 } from 'react-native';
-import { StudySpot } from '../types/spot';
 import {
-  getStudySpots,
   searchExternalSpots,
   openLocationInMap,
   ExternalSpot,
 } from '../services/spotService';
-import { StudySpotCard } from '../components/StudySpotCard';
 import * as Location from 'expo-location';
 import * as Battery from 'expo-battery';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { getSavedPlaces, toggleSavedPlace } from '../lib/places';
+import { useAuth } from '../context/AuthContext';
 
 export default function IndexPage() {
   const router = useRouter();
-  const [spots, setSpots] = useState<StudySpot[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
+  const { user } = useAuth();
+  const [savedIds, setSavedIds] = useState<string[]>([]);
 
+  // Perbarui tanda "Tersimpan" setiap kali Beranda dibuka
+  useFocusEffect(
+    useCallback(() => {
+      if (user) getSavedPlaces(user.id).then((list) => setSavedIds(list.map((p) => p.id)));
+    }, [user])
+  );
+
+  const handleSavePlace = async (place: ExternalSpot) => {
+    if (!user) return;
+    const list = await toggleSavedPlace(user.id, place);
+    setSavedIds(list.map((p) => p.id));
+  };
   // Device Access: lokasi perangkat
   const [currentLocation, setCurrentLocation] =
     useState<Location.LocationObject | null>(null);
@@ -71,26 +80,6 @@ export default function IndexPage() {
   ];
 
   useEffect(() => {
-    const fetchSpots = async () => {
-      setLoading(true);
-      setErrorMsg('');
-
-      try {
-        const response = await getStudySpots();
-
-        if (response.success) {
-          setSpots(response.data);
-        } else {
-          setErrorMsg(response.message);
-        }
-      } catch (error) {
-        setErrorMsg('Gagal memuat daftar tempat belajar.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSpots();
     handleSearchExternal('cafe malang');
   }, []);
 
@@ -228,10 +217,6 @@ export default function IndexPage() {
     }
   };
 
-  const filteredSpots = spots.filter((spot) =>
-    spot.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
   return (
     <SafeAreaView style={styles.mainContainer}>
       <ScrollView
@@ -253,6 +238,84 @@ export default function IndexPage() {
           <Text style={styles.heroSubtitle}>
             Jelajahi berbagai kafe, perpustakaan, dan area nugas paling nyaman dengan fasilitas terbaik.
           </Text>
+        </View>
+
+        {/* Daftar utama: tempat asli dari OpenStreetMap */}
+        <View style={styles.externalCardContainer}>
+          <Text style={styles.externalTitle}>
+            🌏 Temukan Tempat Belajar di Sekitarmu
+          </Text>
+
+          <Text style={styles.externalSubtitle}>
+            Cari perpustakaan, kafe, atau tempat belajar berdasarkan nama dan kota. Data diambil langsung dari OpenStreetMap.
+          </Text>
+
+          <TextInput
+            style={styles.externalInput}
+            placeholder="Cari nama tempat, kampus, atau area nugas..."
+            placeholderTextColor="#888"
+            value={extQuery}
+            onChangeText={setExtQuery}
+          />
+
+          <TouchableOpacity
+            style={styles.searchButton}
+            onPress={() => handleSearchExternal(extQuery)}
+          >
+            <Text style={styles.searchButtonText}>
+              Cari Tempat
+            </Text>
+          </TouchableOpacity>
+
+          {hasSearchedExt && (
+            <Text style={styles.resultCountText}>
+              Hasil pencarian ({extSpots.length}):
+            </Text>
+          )}
+
+          {extLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color="#FF6B81" />
+            </View>
+          ) : (
+            extSpots.map((item) => (
+              <View key={item.id} style={styles.extCard}>
+                <View style={styles.extCardHeader}>
+                  <Text style={styles.extSpotName}>
+                    📍 {item.name}
+                  </Text>
+
+                  <TouchableOpacity
+                    onPress={() =>
+                      openLocationInMap(
+                        item.lat,
+                        item.lon,
+                        item.name
+                      )
+                    }
+                  >
+                    <Text style={styles.mapLink}>
+                      Lihat peta ↗
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.extAddressText}>
+                  {item.address}
+                </Text>
+
+                <Text style={styles.extCategoryText}>
+                  Kategori: {item.category}
+                </Text>
+
+                <TouchableOpacity onPress={() => handleSavePlace(item)}>
+                  <Text style={[styles.mapLink, { marginTop: 10 }]}>
+                    {savedIds.includes(item.id) ? '❤️ Tersimpan' : '🤍 Simpan'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
         </View>
 
         {/* Notifikasi */}
@@ -423,116 +486,6 @@ export default function IndexPage() {
           ) : null}
         </View>
 
-        {/* Search Bar Input */}
-        <View style={styles.searchSection}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="🔍 Cari nama tempat, kampus, atau area nugas..."
-            placeholderTextColor="#888"
-            value={searchQuery}
-            onChangeText={(text) => setSearchQuery(text)}
-          />
-        </View>
-
-        {/* Daftar Spot Rekomendasi Utama */}
-        <View style={styles.listSection}>
-          <Text style={styles.sectionTitle}>
-            Daftar Rekomendasi Spot
-          </Text>
-
-          {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#FF6B81" />
-              <Text style={styles.loadingText}>
-                Memuat spot nugas...
-              </Text>
-            </View>
-          ) : errorMsg ? (
-            <Text style={styles.errorText}>
-              {errorMsg}
-            </Text>
-          ) : filteredSpots.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Spot nugas tidak ditemukan 🌸
-            </Text>
-          ) : (
-            filteredSpots.map((item) => (
-              <StudySpotCard key={item.id} spot={item} />
-            ))
-          )}
-        </View>
-
-        {/* Pencarian External API */}
-        <View style={styles.externalCardContainer}>
-          <Text style={styles.externalTitle}>
-            🌏 Temukan Tempat Belajar di Sekitarmu
-          </Text>
-
-          <Text style={styles.externalSubtitle}>
-            Cari perpustakaan, kafe, atau tempat belajar berdasarkan nama dan kota. Data diambil langsung dari OpenStreetMap.
-          </Text>
-
-          <TextInput
-            style={styles.externalInput}
-            placeholder="Cari nama tempat, kampus, atau area nugas..."
-            placeholderTextColor="#888"
-            value={extQuery}
-            onChangeText={setExtQuery}
-          />
-
-          <TouchableOpacity
-            style={styles.searchButton}
-            onPress={() => handleSearchExternal(extQuery)}
-          >
-            <Text style={styles.searchButtonText}>
-              Cari dari External API
-            </Text>
-          </TouchableOpacity>
-
-          {hasSearchedExt && (
-            <Text style={styles.resultCountText}>
-              Hasil pencarian ({extSpots.length}):
-            </Text>
-          )}
-
-          {extLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color="#FF6B81" />
-            </View>
-          ) : (
-            extSpots.map((item) => (
-              <View key={item.id} style={styles.extCard}>
-                <View style={styles.extCardHeader}>
-                  <Text style={styles.extSpotName}>
-                    📍 {item.name}
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={() =>
-                      openLocationInMap(
-                        item.lat,
-                        item.lon,
-                        item.name
-                      )
-                    }
-                  >
-                    <Text style={styles.mapLink}>
-                      Lihat peta ↗
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={styles.extAddressText}>
-                  {item.address}
-                </Text>
-
-                <Text style={styles.extCategoryText}>
-                  Kategori: {item.category}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -690,53 +643,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Search Section
-  searchSection: {
-    marginBottom: 24,
-  },
-  searchInput: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 16,
-    fontSize: 14,
-    borderWidth: 1,
-    borderColor: '#FFE4E8',
-    color: '#333333',
-  },
-
-  // List Section
-  listSection: {
-    marginTop: 8,
-  },
-  emptyText: {
-    textAlign: 'center',
-    color: '#888888',
-    marginTop: 20,
-    fontSize: 14,
-  },
   loadingContainer: {
     paddingVertical: 20,
     alignItems: 'center',
   },
-  loadingText: {
-    marginTop: 10,
-    color: '#FF6B81',
-    fontSize: 14,
-  },
-  errorText: {
-    textAlign: 'center',
-    color: 'red',
-    marginTop: 20,
-    fontSize: 14,
-  },
-
   // Styling External API
   externalCardContainer: {
     backgroundColor: '#FFEBF0',
     borderRadius: 20,
     padding: 20,
-    marginTop: 32,
+    marginBottom: 24,
     borderWidth: 1,
     borderColor: '#FFD6E0',
   },

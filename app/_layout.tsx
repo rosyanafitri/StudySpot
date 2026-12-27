@@ -18,7 +18,7 @@ function getMissionScreen(screen: unknown): Href {
 function RootLayoutNav() {
   const router = useRouter();
   const segments = useSegments();
-  const { user, loading, signOut } = useAuth();
+  const { user, loading } = useAuth();
   const handledId = useRef<string | null>(null);
 
   // Penerima notifikasi & perutean. Baru aktif setelah user login.
@@ -94,39 +94,23 @@ function RootLayoutNav() {
           title: 'StudySpot 🌸',
           headerRight: () => (
             <View style={styles.navLinks}>
-              <TouchableOpacity onPress={() => router.push('/')}>
-                <Text style={[styles.navLinkText, styles.activeNavLink]}>Beranda</Text>
-              </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/favorites')}>
                 <Text style={styles.navLinkText}>Favorit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/feedback')}>
+                <Text style={styles.navLinkText}>Feedback</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/profile')}>
                 <Text style={styles.navLinkText}>Profil</Text>
               </TouchableOpacity>
-
-              {user ? (
-                <TouchableOpacity
-                  style={styles.logoutBtn}
-                  onPress={async () => {
-                    await signOut();
-                  }}
-                >
-                  <Text style={styles.logoutBtnText}>Keluar</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.loginBtn}
-                  onPress={() => router.push('/login')}
-                >
-                  <Text style={styles.loginBtnText}>Masuk</Text>
-                </TouchableOpacity>
-              )}
             </View>
           ),
         }}
       />
       <Stack.Screen name="detail/[id]" options={{ title: 'Detail Spot' }} />
       <Stack.Screen name="favorites" options={{ title: 'Spot Favorit' }} />
+      <Stack.Screen name="feedback" options={{ title: 'Feedback' }} />
+      <Stack.Screen name="feedback-list" options={{ title: 'Feedback Saya' }} />
       <Stack.Screen name="login" options={{ title: 'Masuk Akun', headerShown: false }} />
       <Stack.Screen name="profile" options={{ title: 'Profil' }} />
       <Stack.Screen
@@ -134,8 +118,8 @@ function RootLayoutNav() {
         options={{
           title: 'Notifikasi Lokal',
           headerRight: () => (
-            <TouchableOpacity style={styles.loginBtn} onPress={() => router.push('/push')}>
-              <Text style={styles.loginBtnText}>Push</Text>
+            <TouchableOpacity style={styles.pushBtn} onPress={() => router.push('/push')}>
+              <Text style={styles.pushBtnText}>Push</Text>
             </TouchableOpacity>
           ),
         }}
@@ -163,39 +147,21 @@ const styles = StyleSheet.create({
   navLinks: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 28,
-    marginRight: 24,
+    gap: 16,
   },
   navLinkText: {
     fontSize: 14,
-    color: '#666666',
-    fontWeight: '500',
-  },
-  activeNavLink: {
     color: '#FF6B81',
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  loginBtn: {
+  pushBtn: {
     backgroundColor: '#FF6B81',
     paddingVertical: 7,
     paddingHorizontal: 18,
     borderRadius: 20,
-    marginLeft: 8,
   },
-  loginBtnText: {
+  pushBtnText: {
     color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  logoutBtn: {
-    backgroundColor: '#FFE5E9',
-    paddingVertical: 7,
-    paddingHorizontal: 18,
-    borderRadius: 20,
-    marginLeft: 8,
-  },
-  logoutBtnText: {
-    color: '#FF6B81',
     fontWeight: '600',
     fontSize: 13,
   },

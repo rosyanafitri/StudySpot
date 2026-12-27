@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StudySpot } from '../../types/spot';
 import { getStudySpotById } from '../../services/spotService';
+import { getFavorites, toggleFavorite } from '../../lib/storage';
+import { useAuth } from '../../context/AuthContext';
 
 export default function DetailSpotPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
 
   const [spot, setSpot] = useState<StudySpot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,6 +30,12 @@ export default function DetailSpotPage() {
 
     fetchSpotDetail();
   }, [id]);
+
+  // Cek apakah spot ini sudah disimpan
+  useEffect(() => {
+    if (!user || !id) return;
+    getFavorites(user.id).then((list) => setIsFavorite(list.some((item) => item.id === id)));
+  }, [user, id]);
 
   // Status Loading
   if (loading) {
@@ -50,14 +59,8 @@ export default function DetailSpotPage() {
     );
   }
 
-  const toggleFavorite = () => {
-    setIsFavorite(!isFavorite);
-    Alert.alert(
-      'Favorite 💖',
-      !isFavorite
-        ? `${spot.name} ditambahkan ke favorit!`
-        : `${spot.name} dihapus dari favorit!`
-    );
+  const handleFavorite = async () => {
+    if (user) setIsFavorite(await toggleFavorite(user.id, spot));
   };
 
   return (
@@ -71,7 +74,7 @@ export default function DetailSpotPage() {
             styles.favButton,
             { backgroundColor: isFavorite ? '#FF6B81' : '#FFE4E8' },
           ]}
-          onPress={toggleFavorite}
+          onPress={handleFavorite}
         >
           <Text
             style={[

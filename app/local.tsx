@@ -6,7 +6,7 @@ import { prepareNotifications } from '../lib/notificationService';
 const content = {
   title: 'Waktunya Nugas 📚',
   body: 'Yuk lanjut belajar di spot favoritmu!',
-  data: { screen: '/detail/1' },
+  data: { screen: '/favorites' },
 };
 
 export default function LocalNotificationPage() {

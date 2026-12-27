@@ -1,24 +1,47 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
-import { STUDY_SPOTS } from '../constants/mockData';
-import { StudySpotCard } from '../components/StudySpotCard';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { getSavedPlaces, toggleSavedPlace } from '../lib/places';
+import { ExternalSpot, openLocationInMap } from '../services/spotService';
+import { useAuth } from '../context/AuthContext';
 
 export default function FavoritesPage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const [places, setPlaces] = useState<ExternalSpot[]>([]);
 
-  // Sementara menampilkan spot favorit dari mockData
-  // Nanti dapat disesuaikan dengan state global / storage
-  const favoriteSpots = STUDY_SPOTS.filter((spot) => spot.rating >= 4.7);
+  // Muat ulang setiap kali halaman ini dibuka
+  useFocusEffect(
+    useCallback(() => {
+      if (user) getSavedPlaces(user.id).then(setPlaces);
+    }, [user])
+  );
+
+  const handleRemove = async (place: ExternalSpot) => {
+    if (user) setPlaces(await toggleSavedPlace(user.id, place));
+  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.headerTitle}>Spot Favorit Pilihan Kamu 💖</Text>
 
       <FlatList
-        data={favoriteSpots}
+        data={places}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <StudySpotCard spot={item} />}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <Text style={styles.name}>📍 {item.name}</Text>
+            <Text style={styles.address}>{item.address}</Text>
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={() => openLocationInMap(item.lat, item.lon, item.name)}>
+                <Text style={styles.link}>Lihat peta ↗</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => handleRemove(item)}>
+                <Text style={styles.link}>Hapus</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
@@ -45,6 +68,35 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#FF6B81',
     marginBottom: 12,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FFE4E8',
+  },
+  name: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 6,
+  },
+  address: {
+    fontSize: 12,
+    color: '#666666',
+    lineHeight: 17,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  link: {
+    color: '#FF6B81',
+    fontWeight: '700',
+    fontSize: 13,
   },
   emptyContainer: {
     padding: 30,

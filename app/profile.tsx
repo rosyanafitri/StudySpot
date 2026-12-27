@@ -1,199 +1,95 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { getSavedPlaces } from '../lib/places';
 
-export default function LoginPage() {
-  const { signIn, signUp } = useAuth();
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export default function ProfilePage() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const [savedCount, setSavedCount] = useState(0);
 
-  const handleAuth = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert('Peringatan', 'Silakan isi email dan password kamu terlebih dahulu!');
-      return;
-    }
+  // Hitung ulang favorit setiap kali Profil dibuka
+  useFocusEffect(
+    useCallback(() => {
+      if (user) getSavedPlaces(user.id).then((list) => setSavedCount(list.length));
+    }, [user])
+  );
 
-    if (isSignUp && !fullName.trim()) {
-      Alert.alert('Peringatan', 'Silakan isi nama lengkap kamu terlebih dahulu!');
-      return;
-    }
+  if (!user) return null;
 
-    if (password.length < 6) {
-      Alert.alert('Peringatan', 'Password minimal terdiri dari 6 karakter.');
-      return;
-    }
+  const name: string = user.user_metadata?.full_name || 'Pengguna StudySpot';
+  const joined = new Date(user.created_at).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
-    setIsSubmitting(true);
-    try {
-      if (isSignUp) {
-        const { error } = await signUp(email.trim(), password, fullName.trim());
-        if (error) {
-          Alert.alert('Gagal Mendaftar', error.message);
-        } else {
-          Alert.alert(
-            'Pendaftaran Berhasil ✨',
-            'Akun kamu berhasil dibuat! Jika konfirmasi email aktif di Supabase, silakan cek inbox email kamu terlebih dahulu.'
-          );
-          setIsSignUp(false);
-        }
-      } else {
-        const { error } = await signIn(email.trim(), password);
-        if (error) {
-          Alert.alert('Gagal Masuk', error.message);
-        }
-        // Jika berhasil, AuthContext & Route Guard di _layout.tsx otomatis mengarahkan ke Beranda
-      }
-    } catch (error) {
-      Alert.alert('Error', 'Terjadi kesalahan saat menghubungi server.');
-    } finally {
-      setIsSubmitting(false);
-    }
+  const confirmLogout = () => {
+    Alert.alert('Keluar', 'Yakin ingin keluar dari akun ini?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Keluar', style: 'destructive', onPress: () => signOut() },
+    ]);
   };
 
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.title}>
-          {isSignUp ? 'Daftar Akun StudySpot 🌸' : 'Masuk ke StudySpot 🌸'}
-        </Text>
-        <Text style={styles.subtitle}>
-          {isSignUp
-            ? 'Buat akun baru untuk menyimpan spot belajar favoritmu'
-            : 'Masukkan email dan password untuk melanjutkan'}
-        </Text>
-
-        {isSignUp && (
-          <TextInput
-            style={styles.input}
-            placeholder="Nama lengkap kamu..."
-            placeholderTextColor="#999"
-            value={fullName}
-            onChangeText={setFullName}
-            editable={!isSubmitting}
-          />
-        )}
-
-        <TextInput
-          style={styles.input}
-          placeholder="Masukkan email kamu..."
-          placeholderTextColor="#999"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          editable={!isSubmitting}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Masukkan password (min. 6 karakter)..."
-          placeholderTextColor="#999"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          editable={!isSubmitting}
-        />
-
-        <TouchableOpacity
-          style={[styles.loginButton, isSubmitting && styles.disabledButton]}
-          onPress={handleAuth}
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.loginButtonText}>
-              {isSignUp ? 'Daftar Sekarang' : 'Masuk'}
-            </Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.switchButton}
-          onPress={() => setIsSignUp(!isSignUp)}
-          disabled={isSubmitting}
-        >
-          <Text style={styles.switchButtonText}>
-            {isSignUp
-              ? 'Sudah punya akun? Masuk di sini'
-              : 'Belum punya akun? Daftar sekarang'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
+        </View>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.info}>{user.email}</Text>
+        <Text style={styles.info}>Bergabung sejak {joined}</Text>
       </View>
+
+      <TouchableOpacity style={styles.menuButton} onPress={() => router.push('/favorites')}>
+        <Text style={styles.menuText}>❤️ Tempat favorit ({savedCount})</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout}>
+        <Text style={styles.logoutText}>Keluar</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF5F7',
-    justifyContent: 'center',
-    padding: 20,
-  },
+  container: { flex: 1, backgroundColor: '#FFF5F7', padding: 20 },
   card: {
     backgroundColor: '#FFFFFF',
-    padding: 24,
     borderRadius: 24,
+    padding: 24,
+    alignItems: 'center',
+    marginBottom: 16,
     elevation: 3,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FF6B81',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#888',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  input: {
-    backgroundColor: '#FFF5F7',
-    borderColor: '#FFE4E8',
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 14,
-    marginBottom: 14,
-  },
-  loginButton: {
-    backgroundColor: '#FF6B81',
-    paddingVertical: 13,
-    borderRadius: 16,
+  avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFE4E8',
     alignItems: 'center',
-    marginTop: 4,
+    justifyContent: 'center',
     marginBottom: 12,
   },
-  disabledButton: {
-    opacity: 0.7,
+  avatarText: { fontSize: 30, fontWeight: 'bold', color: '#FF6B81' },
+  name: { fontSize: 20, fontWeight: 'bold', color: '#333333', marginBottom: 6 },
+  info: { fontSize: 13, color: '#777777', marginTop: 2 },
+  menuButton: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#FFE4E8',
+    marginBottom: 12,
   },
-  loginButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  switchButton: {
+  menuText: { fontSize: 14, fontWeight: '600', color: '#333333' },
+  logoutButton: {
+    backgroundColor: '#FF6B81',
+    paddingVertical: 14,
+    borderRadius: 16,
     alignItems: 'center',
-    paddingVertical: 8,
   },
-  switchButtonText: {
-    color: '#FF6B81',
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  logoutText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 15 },
 });
