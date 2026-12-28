@@ -58,6 +58,15 @@ export default function IndexPage() {
     }, [])
   );
 
+  // Saring rekomendasi creator sesuai ketikan. Semua kata harus cocok.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownRecommended = recommended.filter((place) => {
+    const text = [place.name, place.address, place.category, categoryLabel(place.category)]
+      .join(' ')
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+
   const openRecommended = (place: RecommendedPlace) => {
     router.push({
       pathname: '/detail/[id]',
@@ -175,7 +184,10 @@ export default function IndexPage() {
       {recommended.length > 0 ? (
         <>
           <Text style={styles.sectionTitle}>⭐ Rekomendasi StudySpot</Text>
-          {recommended.map((place) => (
+          {shownRecommended.length === 0 ? (
+            <Text style={styles.message}>Tidak ada rekomendasi yang cocok.</Text>
+          ) : null}
+          {shownRecommended.map((place) => (
             <TouchableOpacity
               key={place.id}
               style={styles.card}
