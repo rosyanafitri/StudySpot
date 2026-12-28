@@ -1,32 +1,72 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
-import { Feedback, getFeedbacks } from '../lib/storage';
+import { FeedbackItem, deleteFeedback, getFeedbackList } from '../lib/feedback';
 
 export default function FeedbackList() {
-  const { user } = useAuth();
-  const [items, setItems] = useState<Feedback[]>([]);
+  const { user, role } = useAuth();
+  const [items, setItems] = useState<FeedbackItem[]>([]);
+  const [message, setMessage] = useState('Memuat...');
 
-  // Muat ulang setiap kali halaman ini dibuka
+  const load = useCallback(async () => {
+    try {
+      setItems(await getFeedbackList());
+      setMessage('Belum ada feedback 🌸');
+    } catch {
+      setItems([]);
+      setMessage('Gagal memuat feedback. Periksa internet kamu.');
+    }
+  }, []);
+
+  // Muat ulang setiap kali halaman dibuka atau akun berganti
   useFocusEffect(
     useCallback(() => {
-      if (user) getFeedbacks(user.id).then(setItems);
-    }, [user])
+      load();
+    }, [load, user?.id])
   );
+
+  const confirmDelete = (item: FeedbackItem) => {
+    Alert.alert('Hapus feedback', 'Yakin ingin menghapus feedback ini?', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteFeedback(item.id);
+            await load();
+          } catch {
+            Alert.alert('Gagal', 'Feedback tidak bisa dihapus.');
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <View style={styles.container}>
+      <Text style={styles.header}>
+        {role === 'creator' ? 'Feedback semua pengguna' : 'Feedback yang kamu kirim'}
+      </Text>
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.card}>
-            <Text style={styles.text}>{item.text}</Text>
-            <Text style={styles.date}>{item.date}</Text>
+            {role === 'creator' ? (
+              <Text style={styles.name}>{item.user_name || 'Pengguna'}</Text>
+            ) : null}
+            <Text style={styles.text}>{item.message}</Text>
+            <View style={styles.footer}>
+              <Text style={styles.date}>{new Date(item.created_at).toLocaleString('id-ID')}</Text>
+              <TouchableOpacity onPress={() => confirmDelete(item)}>
+                <Text style={styles.link}>Hapus</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>Belum ada feedback 🌸</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{message}</Text>}
       />
     </View>
   );
@@ -34,6 +74,7 @@ export default function FeedbackList() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF5F7', padding: 16 },
+  header: { fontSize: 15, fontWeight: '700', color: '#333333', marginBottom: 12 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -42,7 +83,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FFE4E8',
   },
-  text: { fontSize: 14, color: '#333333', marginBottom: 8, lineHeight: 20 },
+  name: { fontSize: 13, fontWeight: '700', color: '#E84A5F', marginBottom: 4 },
+  text: { fontSize: 14, color: '#333333', marginBottom: 10, lineHeight: 20 },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   date: { fontSize: 12, color: '#888888' },
+  link: { color: '#FF6B81', fontWeight: '700', fontSize: 13 },
   empty: { textAlign: 'center', color: '#888888', marginTop: 40, fontSize: 14 },
 });

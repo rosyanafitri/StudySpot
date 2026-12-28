@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import {
   View,
@@ -7,8 +6,28 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+
+// Terjemahkan pesan eror Supabase yang sering muncul
+function translateError(message: string) {
+  const text = message.toLowerCase();
+  if (text.includes('invalid login credentials')) return 'Email atau password salah.';
+  if (text.includes('email not confirmed'))
+    return 'Email belum dikonfirmasi. Cek inbox email kamu.';
+  if (text.includes('already registered'))
+    return 'Email ini sudah terdaftar. Silakan masuk.';
+  if (text.includes('invalid format') || text.includes('is invalid'))
+    return 'Format email tidak valid.';
+  if (text.includes('rate limit') || text.includes('security purposes'))
+    return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
+  if (text.includes('network') || text.includes('fetch'))
+    return 'Tidak bisa terhubung. Periksa internet kamu.';
+  if (text.includes('password'))
+    return 'Password tidak memenuhi syarat. Gunakan kombinasi yang lebih kuat.';
+  return 'Terjadi kesalahan. Silakan coba lagi.';
+}
 
 export default function LoginPage() {
   const { signIn, signUp } = useAuth();
@@ -18,6 +37,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -53,7 +73,7 @@ export default function LoginPage() {
 
         if (error) {
           console.error('Sign up error:', error);
-          setErrorMessage(error.message);
+          setErrorMessage(translateError(error.message));
         } else {
           setSuccessMessage(
             'Pendaftaran berhasil! Jika konfirmasi email aktif, silakan cek inbox email kamu.'
@@ -70,7 +90,7 @@ export default function LoginPage() {
 
         if (error) {
           console.error('Sign in error:', error);
-          setErrorMessage(error.message);
+          setErrorMessage(translateError(error.message));
         }
 
         // Jika berhasil, AuthContext dan Route Guard
@@ -79,18 +99,19 @@ export default function LoginPage() {
     } catch (error) {
       console.error('Authentication error:', error);
 
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Terjadi kesalahan saat menghubungi server.'
-      );
+      setErrorMessage(translateError(error instanceof Error ? error.message : ''));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <View style={styles.card}>
         <Text style={styles.title}>
           {isSignUp
@@ -133,9 +154,22 @@ export default function LoginPage() {
           placeholderTextColor="#999"
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
+          secureTextEntry={!showPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
           editable={!isSubmitting}
+          returnKeyType="done"
+          onSubmitEditing={handleAuth}
         />
+
+        <TouchableOpacity
+          style={styles.showButton}
+          onPress={() => setShowPassword(!showPassword)}
+        >
+          <Text style={styles.showText}>
+            {showPassword ? 'Sembunyikan password' : 'Lihat password'}
+          </Text>
+        </TouchableOpacity>
 
         {errorMessage ? (
           <View style={styles.errorBox}>
@@ -186,14 +220,27 @@ export default function LoginPage() {
           </Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: '#FFF5F7',
+  },
+  showButton: {
+    alignSelf: 'flex-end',
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  showText: {
+    color: '#FF6B81',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 20,
   },

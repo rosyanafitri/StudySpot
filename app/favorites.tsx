@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { getSavedPlaces, toggleSavedPlace } from '../lib/places';
+import { categoryLabel, getSavedPlaces, shortAddress, toggleSavedPlace } from '../lib/places';
 import { ExternalSpot, openLocationInMap } from '../services/spotService';
 import { useAuth } from '../context/AuthContext';
 
@@ -17,8 +17,17 @@ export default function FavoritesPage() {
     }, [user])
   );
 
-  const handleRemove = async (place: ExternalSpot) => {
-    if (user) setPlaces(await toggleSavedPlace(user.id, place));
+  const handleRemove = (place: ExternalSpot) => {
+    Alert.alert('Hapus favorit', `Hapus "${place.name}" dari favorit?`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: async () => {
+          if (user) setPlaces(await toggleSavedPlace(user.id, place));
+        },
+      },
+    ]);
   };
 
   return (
@@ -29,9 +38,16 @@ export default function FavoritesPage() {
         data={places}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() =>
+              router.push({ pathname: '/detail/[id]', params: { ...item } })
+            }
+          >
             <Text style={styles.name}>📍 {item.name}</Text>
-            <Text style={styles.address}>{item.address}</Text>
+            <Text style={styles.address}>
+              {categoryLabel(item.category)} • {shortAddress(item.address)}
+            </Text>
             <View style={styles.actions}>
               <TouchableOpacity onPress={() => openLocationInMap(item.lat, item.lon, item.name)}>
                 <Text style={styles.link}>Lihat peta ↗</Text>
@@ -40,7 +56,7 @@ export default function FavoritesPage() {
                 <Text style={styles.link}>Hapus</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </TouchableOpacity>
         )}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={

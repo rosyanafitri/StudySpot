@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { prepareNotifications } from '../lib/notificationService';
@@ -10,8 +10,16 @@ const content = {
 };
 
 export default function LocalNotificationPage() {
-  const [scheduledId, setScheduledId] = useState<string | null>(null);
   const [status, setStatus] = useState('Belum ada notifikasi.');
+
+  // Tampilkan jadwal yang masih aktif, walaupun halaman sempat ditutup
+  useEffect(() => {
+    Notifications.getAllScheduledNotificationsAsync()
+      .then((list) => {
+        if (list.length) setStatus(`Ada ${list.length} jadwal aktif.`);
+      })
+      .catch(() => {});
+  }, []);
 
   // Cek izin dulu, lalu jalankan aksi dan tangkap error
   const run = async (action: () => Promise<void>) => {
@@ -35,9 +43,11 @@ export default function LocalNotificationPage() {
       setStatus('Notifikasi dikirim sekarang.');
     });
 
+  // Jadwal lama dibatalkan dulu, supaya pengingat tidak pernah dobel
   const sendLater = () =>
     run(async () => {
-      const id = await Notifications.scheduleNotificationAsync({
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      await Notifications.scheduleNotificationAsync({
         content,
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -45,13 +55,13 @@ export default function LocalNotificationPage() {
           channelId: 'default',
         },
       });
-      setScheduledId(id);
       setStatus('Dijadwalkan 10 detik lagi.');
     });
 
   const sendDaily = () =>
     run(async () => {
-      const id = await Notifications.scheduleNotificationAsync({
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      await Notifications.scheduleNotificationAsync({
         content,
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -60,26 +70,20 @@ export default function LocalNotificationPage() {
           channelId: 'default',
         },
       });
-      setScheduledId(id);
       setStatus('Pengingat harian aktif pukul 19.00.');
     });
 
-  const cancelLast = () =>
+  const cancelAll = () =>
     run(async () => {
-      if (!scheduledId) {
-        setStatus('Tidak ada jadwal yang bisa dibatalkan.');
-        return;
-      }
-      await Notifications.cancelScheduledNotificationAsync(scheduledId);
-      setScheduledId(null);
-      setStatus('Jadwal terakhir dibatalkan.');
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      setStatus('Semua jadwal dibatalkan.');
     });
 
   const buttons = [
     { label: 'Kirim Sekarang', onPress: sendNow },
     { label: 'Ingatkan 10 Detik Lagi', onPress: sendLater },
     { label: 'Pengingat Harian 19.00', onPress: sendDaily },
-    { label: 'Batalkan Jadwal Terakhir', onPress: cancelLast },
+    { label: 'Batalkan Semua Jadwal', onPress: cancelAll },
   ];
 
   return (

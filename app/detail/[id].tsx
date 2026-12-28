@@ -1,179 +1,143 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StudySpot } from '../../types/spot';
-import { getStudySpotById } from '../../services/spotService';
-import { getFavorites, toggleFavorite } from '../../lib/storage';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { openLocationInMap, ExternalSpot } from '../../services/spotService';
+import { categoryLabel, getSavedPlaces, toggleSavedPlace } from '../../lib/places';
 import { useAuth } from '../../context/AuthContext';
+import { RecommendedPlace, getRecommendedPlaces } from '../../lib/recommended';
 
-export default function DetailSpotPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const { user } = useAuth();
+export default function DetailPlacePage() {
+  const { id, name, address, lat, lon, category, distance } = useLocalSearchParams<{
+    id: string;
+    name: string;
+    address: string;
+    lat: string;
+    lon: string;
+    category: string;
+    distance?: string;
+  }>();
+  const { user, role } = useAuth();
+  const [saved, setSaved] = useState(false);
+  const [info, setInfo] = useState<RecommendedPlace | null>(null);
+  const isRecommended = id?.startsWith('rec-') ?? false;
 
-  const [spot, setSpot] = useState<StudySpot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isFavorite, setIsFavorite] = useState(false);
-
-  // 🟢 Ambil detail spot dari API Service secara asynchronous
+  // Tempat rekomendasi punya info fasilitas yang diisi creator
   useEffect(() => {
-    const fetchSpotDetail = async () => {
-      if (id) {
-        setLoading(true);
-        const response = await getStudySpotById(id);
-        if (response.success && response.data) {
-          setSpot(response.data);
-        }
-        setLoading(false);
+    setInfo(null);
+    if (!isRecommended) return;
+    getRecommendedPlaces()
+      .then((list) => setInfo(list.find((p) => `rec-${p.id}` === id) ?? null))
+      .catch(() => setInfo(null));
+  }, [id, isRecommended]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user) {
+        getSavedPlaces(user.id).then((list) => setSaved(list.some((p) => p.id === id)));
       }
-    };
+    }, [user, id])
+  );
 
-    fetchSpotDetail();
-  }, [id]);
-
-  // Cek apakah spot ini sudah disimpan
-  useEffect(() => {
-    if (!user || !id) return;
-    getFavorites(user.id).then((list) => setIsFavorite(list.some((item) => item.id === id)));
-  }, [user, id]);
-
-  // Status Loading
-  if (loading) {
+  if (!name || !lat || !lon) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#FF6B81" />
-        <Text style={styles.loadingText}>Memuat detail spot dari server...</Text>
+      <View style={styles.screen}>
+        <Text style={styles.empty}>Tempat tidak ditemukan.</Text>
       </View>
     );
   }
 
-  // Status jika Spot tidak ditemukan
-  if (!spot) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.errorText}>Spot tidak ditemukan! 😢</Text>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backButtonText}>⬅️ Kembali</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  const place: ExternalSpot = { id, name, address, lat, lon, category };
 
-  const handleFavorite = async () => {
-    if (user) setIsFavorite(await toggleFavorite(user.id, spot));
+  const handleSave = async () => {
+    if (!user) return;
+    const list = await toggleSavedPlace(user.id, place);
+    setSaved(list.some((p) => p.id === id));
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.card}>
-        <Text style={styles.emoji}>{spot.emoji}</Text>
-        <Text style={styles.title}>{spot.name}</Text>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.meta}>
+          {categoryLabel(category)}
+          {distance ? ` • ${distance} km (garis lurus)` : ''}
+        </Text>
 
-        <TouchableOpacity
-          style={[
-            styles.favButton,
-            { backgroundColor: isFavorite ? '#FF6B81' : '#FFE4E8' },
-          ]}
-          onPress={handleFavorite}
-        >
-          <Text
-            style={[
-              styles.favButtonText,
-              { color: isFavorite ? '#FFFFFF' : '#FF6B81' },
-            ]}
-          >
-            {isFavorite ? '❤️ Favorit Kamu' : '🤍 Tambahkan ke Favorit'}
-          </Text>
-        </TouchableOpacity>
+        <Text style={styles.label}>Alamat lengkap</Text>
+        <Text style={styles.value}>{address}</Text>
 
-        <View style={styles.infoGroup}>
-          <Text style={styles.infoText}>⭐ Rating: {spot.rating}</Text>
-          <Text style={styles.infoText}>🔊 Suasana: {spot.noiseLevel}</Text>
-          <Text style={styles.infoText}>
-            ❄️ Pendingin: {spot.hasAC ? 'Ada AC Adem 🧊' : 'Kipas Kipas 🪭'}
-          </Text>
-          <Text style={styles.infoText}>🔌 Colokan: {spot.powerOutlets}</Text>
-          <Text style={styles.infoText}>📶 WiFi: {spot.wifiQuality}</Text>
-        </View>
+        <Text style={styles.label}>Koordinat</Text>
+        <Text style={styles.value}>
+          {lat}, {lon}
+        </Text>
 
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backButtonText}>⬅️ Kembali ke Daftar Spot</Text>
-        </TouchableOpacity>
+        {info ? (
+          <>
+            <Text style={styles.label}>Fasilitas</Text>
+            <Text style={styles.value}>
+              AC: {info.has_ac === null ? 'belum diisi' : info.has_ac ? 'ada' : 'tidak ada'}
+            </Text>
+            <Text style={styles.value}>WiFi: {info.wifi ?? 'belum diisi'}</Text>
+            <Text style={styles.value}>Colokan: {info.power_outlets ?? 'belum diisi'}</Text>
+            {info.description ? (
+              <>
+                <Text style={styles.label}>Catatan</Text>
+                <Text style={styles.value}>{info.description}</Text>
+              </>
+            ) : null}
+          </>
+        ) : null}
+
+        <Text style={styles.source}>
+          {isRecommended ? 'Rekomendasi dari tim StudySpot' : 'Data dari OpenStreetMap'}
+        </Text>
       </View>
-    </View>
+
+      <TouchableOpacity style={styles.primary} onPress={() => openLocationInMap(lat, lon, name)}>
+        <Text style={styles.primaryText}>Lihat di Peta ↗</Text>
+      </TouchableOpacity>
+
+      {role === 'user' ? (
+        <TouchableOpacity style={styles.secondary} onPress={handleSave}>
+          <Text style={styles.secondaryText}>
+            {saved ? '❤️ Tersimpan di Favorit' : '🤍 Simpan ke Favorit'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF5F7',
-    padding: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  screen: { flex: 1, backgroundColor: '#FFF9FA' },
+  content: { padding: 20, paddingBottom: 40 },
   card: {
-    width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#FFB6C1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  emoji: {
-    fontSize: 50,
-    marginBottom: 8,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#4A4A4A',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  favButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
     borderRadius: 20,
-    marginBottom: 20,
-  },
-  favButtonText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
-  infoGroup: {
-    width: '100%',
-    gap: 10,
-    marginBottom: 24,
-  },
-  infoText: {
-    fontSize: 15,
-    color: '#555555',
-  },
-  backButton: {
-    backgroundColor: '#FFE4E8',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 16,
-  },
-  backButtonText: {
-    color: '#FF6B81',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  errorText: {
-    fontSize: 16,
-    color: '#FF6B81',
-    textAlign: 'center',
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#FFE4E8',
     marginBottom: 16,
   },
-  loadingText: {
-    marginTop: 10,
-    color: '#FF6B81',
-    fontSize: 14,
+  name: { fontSize: 22, fontWeight: '800', color: '#222222' },
+  meta: { fontSize: 13, color: '#E84A5F', fontWeight: '600', marginTop: 6 },
+  label: { fontSize: 12, fontWeight: '700', color: '#888888', marginTop: 18 },
+  value: { fontSize: 14, color: '#333333', marginTop: 4, lineHeight: 20 },
+  source: { fontSize: 11, color: '#999999', marginTop: 20 },
+  primary: {
+    backgroundColor: '#FF6B81',
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    marginBottom: 12,
   },
+  primaryText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 15 },
+  secondary: {
+    backgroundColor: '#FFE4E8',
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  secondaryText: { color: '#E84A5F', fontWeight: 'bold', fontSize: 15 },
+  empty: { textAlign: 'center', color: '#888888', marginTop: 40 },
 });

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
-import { addFeedback } from '../lib/storage';
+import { sendFeedback } from '../lib/feedback';
 
 export default function Feedback() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -27,15 +27,18 @@ export default function Feedback() {
 
     setSaving(true);
     try {
-      await addFeedback(user.id, text);
+      await sendFeedback(text, user.user_metadata?.full_name || 'Pengguna');
       setFeedback('');
-      Alert.alert('Berhasil', 'Feedback berhasil disimpan!');
+      Alert.alert('Berhasil', 'Feedback berhasil dikirim!');
     } catch (error) {
-      Alert.alert('Gagal', 'Feedback tidak bisa disimpan. Coba lagi.');
+      Alert.alert('Gagal', 'Feedback tidak bisa dikirim. Periksa internet, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
   };
+
+  // Creator hanya memantau, tidak mengirim feedback
+  if (role === 'creator') return <Redirect href="/feedback-list" />;
 
   return (
     <View style={styles.container}>
@@ -59,7 +62,9 @@ export default function Feedback() {
       </TouchableOpacity>
 
       <TouchableOpacity style={styles.linkButton} onPress={() => router.push('/feedback-list')}>
-        <Text style={styles.linkText}>Lihat feedback saya</Text>
+        <Text style={styles.linkText}>
+          Lihat feedback saya
+        </Text>
       </TouchableOpacity>
     </View>
   );
