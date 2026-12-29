@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { registerDevice, unregisterDevice } from '../lib/pushTokens';
+import { syncReminders } from '../lib/reminders';
 
 export type Role = 'user' | 'creator';
 
@@ -78,6 +79,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (userId) registerDevice();
   }, [userId]);
+
+  // Pengingat belajar ikut akun: berhenti saat logout, aktif lagi saat login
+  useEffect(() => {
+    if (!loading) syncReminders(userId);
+  }, [userId, loading]);
 
   // Fungsi Login (Sign In)
   const signIn = async (email: string, password: string) => {

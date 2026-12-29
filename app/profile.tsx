@@ -3,6 +3,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
   Alert,
   ScrollView,
@@ -13,6 +14,7 @@ import * as Battery from 'expo-battery';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { getSavedPlaces } from '../lib/places';
+import { supabase } from '../lib/supabase';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -32,6 +34,50 @@ export default function ProfilePage() {
   const [locationError, setLocationError] = useState('');
   const [battery, setBattery] = useState('');
   const [batteryError, setBatteryError] = useState('');
+
+  // Pengaturan akun
+  const [newName, setNewName] = useState<string>(user?.user_metadata?.full_name ?? '');
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [nameStatus, setNameStatus] = useState('');
+  const [passwordStatus, setPasswordStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const saveName = async () => {
+    const value = newName.trim();
+    if (!value) {
+      setNameStatus('Nama tidak boleh kosong.');
+      return;
+    }
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ data: { full_name: value } });
+    setNameStatus(error ? 'Nama belum bisa disimpan. Periksa internet.' : 'Nama berhasil diubah.');
+    setSaving(false);
+  };
+
+  const savePassword = async () => {
+    if (!user?.email) return;
+    if (!oldPassword || newPassword.length < 6) {
+      setPasswordStatus('Isi password lama, dan password baru minimal 6 karakter.');
+      return;
+    }
+    setSaving(true);
+    // Pastikan yang mengganti memang pemilik akun
+    const check = await supabase.auth.signInWithPassword({ email: user.email, password: oldPassword });
+    if (check.error) {
+      setPasswordStatus('Password lama salah, atau tidak ada internet.');
+    } else {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPasswordStatus('Gagal. Password baru harus berbeda dan cukup kuat.');
+      } else {
+        setOldPassword('');
+        setNewPassword('');
+        setPasswordStatus('Password berhasil diganti.');
+      }
+    }
+    setSaving(false);
+  };
 
   // Device Access: lokasi perangkat
   const checkLocation = async () => {
@@ -104,7 +150,12 @@ export default function ProfilePage() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <View style={styles.card}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
@@ -162,6 +213,41 @@ export default function ProfilePage() {
         </>
       ) : null}
 
+      <View style={styles.deviceCard}>
+        <Text style={styles.menuText}>✏️ Ubah Nama</Text>
+        <TextInput style={styles.input} value={newName} onChangeText={setNewName} maxLength={50} />
+        <TouchableOpacity style={styles.smallButton} onPress={saveName} disabled={saving}>
+          <Text style={styles.smallButtonText}>Simpan Nama</Text>
+        </TouchableOpacity>
+        {nameStatus ? <Text style={styles.info}>{nameStatus}</Text> : null}
+      </View>
+
+      <View style={styles.deviceCard}>
+        <Text style={styles.menuText}>🔒 Ganti Password</Text>
+        <TextInput
+          style={styles.input}
+          value={oldPassword}
+          onChangeText={setOldPassword}
+          placeholder="Password lama"
+          placeholderTextColor="#999"
+          secureTextEntry
+          autoCapitalize="none"
+        />
+        <TextInput
+          style={styles.input}
+          value={newPassword}
+          onChangeText={setNewPassword}
+          placeholder="Password baru (min. 6 karakter)"
+          placeholderTextColor="#999"
+          secureTextEntry
+          autoCapitalize="none"
+        />
+        <TouchableOpacity style={styles.smallButton} onPress={savePassword} disabled={saving}>
+          <Text style={styles.smallButtonText}>Ganti Password</Text>
+        </TouchableOpacity>
+        {passwordStatus ? <Text style={styles.info}>{passwordStatus}</Text> : null}
+      </View>
+
       <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout}>
         <Text style={styles.logoutText}>Keluar</Text>
       </TouchableOpacity>
@@ -189,6 +275,16 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   smallButtonText: { color: '#E84A5F', fontWeight: '700', fontSize: 13 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#FFE4E8',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 10,
+    fontSize: 14,
+    color: '#333333',
+  },
   error: { fontSize: 13, color: '#C62828', marginTop: 6 },
   card: {
     backgroundColor: '#FFFFFF',

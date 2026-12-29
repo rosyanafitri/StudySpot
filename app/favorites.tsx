@@ -66,9 +66,6 @@ export default function FavoritesPage() {
         }
       />
 
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Text style={styles.backButtonText}>⬅️ Kembali ke Beranda</Text>
-      </TouchableOpacity>
     </View>
   );
 }
